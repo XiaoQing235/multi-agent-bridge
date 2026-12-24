@@ -8,6 +8,19 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { executeBridgeTool } from '../lib/bridge-service.mjs';
 
+import { normalizeOpenCodeMessages, paginateConversationMessages, unwrapAntigravityUserInput } from '../lib/conversation-reader.mjs';
+
+test('readers preserve filtering and report unavailable history accurately', () => {
+  assert.equal(unwrapAntigravityUserInput('<ADDITIONAL_METADATA>hidden</ADDITIONAL_METADATA>'), '');
+  assert.equal(unwrapAntigravityUserInput('<USER_REQUEST>a</USER_REQUEST><USER_REQUEST>b</USER_REQUEST>'), 'a\n\nb');
+  const page = paginateConversationMessages([{ role: 'user', text: 'last' }], { fileWindowTruncated: true });
+  assert.equal(page.has_more, false);
+  assert.equal(page.next_before_index, null);
+  assert.equal(page.truncated, true);
+  assert.throws(() => normalizeOpenCodeMessages({ error: 'unexpected' }), { reason: 'protocol_incompatible' });
+  assert.deepEqual(normalizeOpenCodeMessages([]).messages, []);
+});
+
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
 function makeTempDir(prefix) {
