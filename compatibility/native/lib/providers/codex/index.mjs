@@ -5,6 +5,7 @@ import { beforeWrite, INQUIRY_ATTEMPT_MS, inquire, isCancelledError, monotonicNo
 import { annotateDiag } from '../../diagnostics.mjs';
 import { canonicalLocalSocket, localSocketPresence } from '../../local-socket.mjs';
 import { failure, REASONS } from '../../outcome.mjs';
+import { readCodexConversation } from '../../conversation-reader.mjs';
 import { codexPeerContent, collaboratorNotice, formatSenderLabel, quoted, sanitizeSingleLine } from '../../peer-framing.mjs';
 import { ownerId } from '../../store.mjs';
 import {
@@ -701,6 +702,28 @@ export async function doctor(context, config, state = {}) {
   return { checks, ...found, reachable, diagnosis };
 }
 
+export async function readConversation(args, context, config) {
+  const rawId = args.target_id;
+  if (typeof rawId !== 'string' || !rawId.trim() || /[\s/\\\0]/.test(rawId) || rawId.includes('..')) {
+    throw failure('Invalid Codex thread ID.', 'invalid_argument');
+  }
+  const threadId = normalizeCodexThreadId(rawId.trim());
+  if (!threadId || /[\s/\\\0]/.test(threadId) || threadId.includes('..')) {
+    throw failure('Invalid Codex thread ID.', 'invalid_argument');
+  }
+  return readCodexConversation({
+    threadId,
+    env: config.env,
+    platform: config.platform,
+    limit: args.limit,
+    maxBytes: args.max_bytes,
+    beforeIndex: args.before_index,
+    includeSystem: args.include_system,
+    includeIntermediate: args.include_intermediate,
+    signal: context.signal,
+  });
+}
+
 // Standardized provider export
 export const codexProvider = Object.freeze({
   id,
@@ -715,6 +738,7 @@ export const codexProvider = Object.freeze({
   clientName,
   classifyError,
   list,
+  readConversation,
   validateSend,
   deliver,
   doctor,

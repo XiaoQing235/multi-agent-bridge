@@ -39,6 +39,7 @@ See [docs/REFERENCE.md](docs/REFERENCE.md) for [Git marketplace install](docs/RE
 | Tool | Purpose |
 | --- | --- |
 | `list_conversations` | List live or discoverable conversations for `app`: `"claude"`, `"codex"`, `"antigravity"`, or `"opencode"`. |
+| `read_conversation` | Read recent messages (bounded, read-only) from one exact `{ app, target_id }` conversation, with backward pagination (`before_index`) and `max_bytes` cap. |
 | `send` | Send a message to `{ app, target_id }` in another app (`transport` applies to `"codex"` only). |
 | `list_deliveries` | Read-only view of your outgoing transport records (optional `message_id` and `limit`). |
 | `bridge_doctor` | Diagnose setup, caller identity, transports, and shared state without sending. |
@@ -46,6 +47,7 @@ See [docs/REFERENCE.md](docs/REFERENCE.md) for [Git marketplace install](docs/RE
 
 ```json
 { "name": "list_conversations", "arguments": { "app": "antigravity", "limit": 20 } }
+{ "name": "read_conversation", "arguments": { "app": "codex", "target_id": "<thread-id>", "limit": 20 } }
 { "name": "send", "arguments": { "app": "antigravity", "target_id": "<conversation-id>", "message": "Tests passed.", "include_message": false } }
 ```
 

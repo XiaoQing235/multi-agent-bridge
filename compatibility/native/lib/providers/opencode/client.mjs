@@ -586,3 +586,65 @@ export async function sendOpenCodePrompt({
   }
   throw failure('OpenCode rejected the prompt request.', 'request_rejected');
 }
+
+/**
+ * Read messages from an OpenCode v2 session via GET /api/session/:id/message.
+ */
+export async function readOpenCodeMessages({
+  sessionId,
+  env = process.env,
+  signal,
+  opencode,
+  fetchImpl,
+  lookupImpl,
+  fsImpl,
+  isAlive,
+  platform = process.platform,
+  timeoutMs,
+  fallbackToOsHome,
+} = {}) {
+  throwIfStopped(signal);
+  if (opencode?.readMessages) {
+    return opencode.readMessages({ sessionId, signal });
+  }
+  const readTimeoutMs = timeoutMs ?? DEFAULT_READ_TIMEOUT_MS;
+  const service = await resolveLiveOpenCodeService({
+    env,
+    signal,
+    opencode,
+    platform,
+    fetchImpl,
+    lookupImpl,
+    fsImpl,
+    isAlive,
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    fallbackToOsHome,
+  });
+  let response;
+  try {
+    response = await requestBounded(`${service.origin}/api/session/${encodeURIComponent(sessionId)}/message`, {
+      method: 'GET',
+      headers: buildHeaders(service),
+      maxBytes: MAX_LIST_RESPONSE_BYTES,
+      shouldReadBody: status => status === 200,
+      signal,
+      timeoutMs: readTimeoutMs,
+      env,
+      fetchImpl: service.fetchImpl,
+      lookupImpl: service.lookupImpl,
+    });
+  } catch (error) {
+    throw classifyReadFetchError(error, signal, { afterServiceResolved: true });
+  }
+  if (response.status !== 200) {
+    throw classifyReadStatus(response.status, {
+      notFoundReason: 'target_unavailable',
+      notFoundDetail: 'The selected OpenCode session was not found.',
+    });
+  }
+  try {
+    return parseJsonBody(response.text);
+  } catch {
+    throw failure('OpenCode returned an unreadable message payload.', 'protocol_incompatible', { liveServiceError: true });
+  }
+}

@@ -27,6 +27,13 @@ import {
   runWithDiagContext,
 } from '../lib/diagnostics.mjs';
 import { MAX_CODEX_CHAT_LIMIT } from '../lib/providers/codex/desktop.mjs';
+import {
+  DEFAULT_READ_LIMIT,
+  DEFAULT_READ_MAX_BYTES,
+  MAX_READ_LIMIT,
+  MAX_READ_MAX_BYTES,
+  MIN_READ_MAX_BYTES,
+} from '../lib/conversation-reader.mjs';
 // Load tool modules at startup: late imports could mix versions after an in-place update.
 import { warmLedgerWorker } from '../lib/call-store.mjs';
 import { PANEL_CATALOG, executeBridgeTool, hasCodexCallerMetadata } from '../lib/bridge-service.mjs';
@@ -86,6 +93,14 @@ const listedConversation = schema({
   project_id: outputText,
   updated_at: outputText,
 }, ['id', 'app', 'title', 'status', 'cwd']);
+const conversationMessage = schema({
+  index: { type: 'integer' },
+  role: { type: 'string', enum: ['user', 'assistant', 'system'] },
+  text: outputText,
+  timestamp: outputText,
+  phase: outputText,
+  truncated: { type: 'boolean' },
+}, ['index', 'role', 'text']);
 const outcomeProperty = { ...OUTCOME_SCHEMA, description: 'retry: same_id = repeat unchanged; after_fix = fix the cause first; new_id = use a fresh ID; inspect = check the recipient and list_deliveries; no = done.' };
 const issues = (key, keyProperty) => ({ type: 'array', items: schema({ [key]: keyProperty, ...(key === 'check' ? { status: { type: 'string', enum: ['fail', 'warning'] } } : {}), reason: { type: 'string', enum: Object.keys(REASONS) } }, key === 'check' ? [key, 'status', 'reason'] : [key, 'reason']) });
 const DIAGNOSTIC_COUNT_BOOL_KEYS = new Set(['cache_hit', 'coalesced', 'partial']);
@@ -200,6 +215,30 @@ export const TOOLS = [
       warnings: { type: 'array', items: outputText },
       issues: issues('source', { type: 'string', enum: [...ISSUE_SOURCES] }),
     }, ['app', 'conversations', 'warnings']),
+  },
+  {
+    name: 'read_conversation',
+    title: 'Read conversation',
+    description: `Read recent messages (bounded, read-only) from one exact conversation in ${formatList(APP_NAMES, 'or')}.`,
+    inputSchema: schema({
+      app: appField,
+      target_id: textProperty('Exact conversation ID from list_conversations or the verified sender header.', 512),
+      limit: { type: 'integer', minimum: 1, maximum: MAX_READ_LIMIT, description: `Maximum messages to return (default ${DEFAULT_READ_LIMIT}, max ${MAX_READ_LIMIT}).` },
+      max_bytes: { type: 'integer', minimum: MIN_READ_MAX_BYTES, maximum: MAX_READ_MAX_BYTES, description: `Maximum UTF-8 bytes across returned message text (default ${DEFAULT_READ_MAX_BYTES}).` },
+      before_index: { type: 'integer', minimum: 0, maximum: 1_000_000, description: 'Return messages strictly older than this index (pass next_before_index to page backward).' },
+      include_system: { type: 'boolean', default: false, description: 'Include non-peer system notices, developer prompts, metadata, and checkpoints.' },
+      include_intermediate: { type: 'boolean', default: false, description: 'Include intermediate assistant commentary or canceled drafts when available.' },
+    }, ['app', 'target_id']),
+    outputSchema: schema({
+      app: { type: 'string', enum: APPS },
+      target_id: outputText,
+      messages: { type: 'array', items: conversationMessage },
+      total_messages: { type: 'integer' },
+      has_more: { type: 'boolean' },
+      next_before_index: { type: ['integer', 'null'] },
+      truncated: { type: 'boolean' },
+      warnings: { type: 'array', items: outputText },
+    }, ['app', 'target_id', 'messages', 'total_messages', 'has_more', 'next_before_index', 'truncated', 'warnings']),
   },
   {
     name: 'send',

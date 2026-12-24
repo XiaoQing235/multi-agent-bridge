@@ -248,6 +248,16 @@ test('MCP structured results match advertised schemas and expose identical text 
     opencode: { app: 'opencode', conversations: [{ id: 'ses_oc1', app: 'opencode', title: 'OpenCode', status: 'running', cwd: 'C:/project',
       project_id: 'proj-oc', updated_at: '2026-01-01T00:00:00Z' }], warnings: [] },
   };
+  const readByApp = {
+    claude: { app: 'claude', target_id: 'recipient', messages: [{ index: 0, role: 'user', text: 'Hello', timestamp: '2026-01-01T00:00:00Z' }],
+      total_messages: 1, has_more: false, next_before_index: null, truncated: false, warnings: [] },
+    codex: { app: 'codex', target_id: 'source', messages: [{ index: 0, role: 'assistant', text: 'Hi', phase: 'final_answer' }],
+      total_messages: 1, has_more: false, next_before_index: null, truncated: false, warnings: [] },
+    antigravity: { app: 'antigravity', target_id: 'ag-1', messages: [{ index: 0, role: 'system', text: 'Peer', phase: 'peer_message', truncated: false }],
+      total_messages: 1, has_more: false, next_before_index: null, truncated: false, warnings: [] },
+    opencode: { app: 'opencode', target_id: 'ses_oc1', messages: [{ index: 0, role: 'user', text: 'Yo' }],
+      total_messages: 1, has_more: false, next_before_index: null, truncated: false, warnings: [] },
+  };
   const sendByApp = {
     claude: { delivery: publicDelivery({ ...record, receipt: { status: 'queued', method: 'claude_mod', acknowledged: true } }) },
     codex: { delivery: publicDelivery({ ...record, route: { from: route.to, to: route.from }, direction: 'to_codex' }) },
@@ -270,11 +280,14 @@ test('MCP structured results match advertised schemas and expose identical text 
       notice_error: 'The owner notice was rejected before submission.' },
   };
   const client = memoryMcp(t, async (name, args) => name === 'list_conversations' ? listByApp[args.app]
+    : name === 'read_conversation' ? readByApp[args.app]
     : name === 'send' ? sendByApp[args.app] : values[name]);
   await initialize(client);
   for (const tool of TOOLS) {
     const cases = tool.name === 'list_conversations'
       ? ['claude', 'codex', 'antigravity', 'opencode'].map(app => [{ app }, listByApp[app]])
+      : tool.name === 'read_conversation'
+        ? [['claude', 'recipient'], ['codex', 'source'], ['antigravity', 'ag-1'], ['opencode', 'ses_oc1']].map(([app, target_id]) => [{ app, target_id }, readByApp[app]])
       : tool.name === 'send'
         ? [['claude', 'recipient'], ['codex', 'source'], ['antigravity', 'ag-1'], ['opencode', 'ses_oc1']].map(([app, target_id]) => [{ app, target_id, message: 'Text.' }, sendByApp[app]])
         : [[tool.name === 'panel_send' ? { session_id: 'recipient', message: 'Text.', message_id: 'manual-one' }
@@ -578,7 +591,7 @@ test('MCP advertises direct, addressed messages without pair-management tools or
   assert.equal(initialized.result.serverInfo.icons[0].mimeType, 'image/svg+xml');
   const listed = await client.rpc('tools/list');
   assert.deepEqual(listed.result.tools.map(tool => tool.name).sort(), [
-    'bridge_doctor', 'bridge_panel', 'list_conversations', 'list_deliveries', 'panel_history', 'panel_retry_notice', 'panel_send', 'send',
+    'bridge_doctor', 'bridge_panel', 'list_conversations', 'list_deliveries', 'panel_history', 'panel_retry_notice', 'panel_send', 'read_conversation', 'send',
   ]);
   for (const tool of listed.result.tools) {
     assert.ok(tool.title.trim());

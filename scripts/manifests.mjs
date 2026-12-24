@@ -14,7 +14,7 @@ export const COMMON_RUNTIME_FILES = [
   '.codex-plugin/plugin.json', '.claude-plugin/plugin.json',
   'hooks/antigravity-caller.mjs', 'hooks/hooks.json', 'hooks/receive.js',
   'lib/bridge-history.mjs', 'lib/bridge-service.mjs', 'lib/call-store.mjs', 'lib/call-time.mjs',
-  'lib/child-env.mjs', 'lib/delivery.mjs', 'lib/diagnostics.mjs', 'lib/entry-point.mjs', 'lib/history-ledger-reader.mjs',
+  'lib/child-env.mjs', 'lib/conversation-reader.mjs', 'lib/delivery.mjs', 'lib/diagnostics.mjs', 'lib/entry-point.mjs', 'lib/history-ledger-reader.mjs',
   'lib/ledger-worker.mjs', 'lib/legacy-environment.mjs', 'lib/local-socket.mjs', 'lib/manual-ledger.mjs',
   'lib/manual-service.mjs', 'lib/node-debug.mjs', 'lib/outcome.mjs', 'lib/peer-framing.mjs',
   'lib/provider-ids.mjs',

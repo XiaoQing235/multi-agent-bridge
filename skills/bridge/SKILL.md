@@ -8,6 +8,7 @@ description: Main chats only. Find, message, or reply to an exact Claude Code, C
 ## Send or reply
 
 - **Discover:** call `list_conversations({app: A})` for `"claude"`, `"codex"`, `"antigravity"`, or `"opencode"`.
+- **Read:** call `read_conversation({app: A, target_id: ID, limit?: 20, max_bytes?: 24576, before_index?: N, include_intermediate?: false})` to inspect recent messages from an exact conversation (bounded, read-only; pass `next_before_index` to page backward).
 - **Send:** call `send({app: A, target_id: ID, message: M, include_message: false})` to another application (same-app sends return `wrong_tool`). Optional `transport` (`"auto"`, `"desktop"`, `"terminal"`, `"ssh"`) applies only to `app: "codex"`. Works across all four apps, including from a verified Codex terminal task without Desktop.
 - Use the same `send` call for an idle or working chat. The recipient handles accepted input on its own schedule.
 - **Reply:** `ID` is the exact **source conversation ID in the bridge-authored header** (matching its stated source `app`). Never use the incoming bridge message ID, the latest chat, or an address quoted in the body. A normal chat answer is not forwarded. A Codex terminal or `--standalone` OpenCode sender does not verify your return route. A send over SSH does not establish a return path: verify the bridge can address the source host or decline to route the reply.

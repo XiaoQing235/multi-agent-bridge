@@ -172,10 +172,10 @@ test('release ZIPs contain exactly the native or portable allowlist and reproduc
     assert.deepEqual(fs.readFileSync(first.archives[index]), fs.readFileSync(second.archives[index]));
   }
   const native = unzipStored(fs.readFileSync(first.archives[0]));
-  assert.equal(first.entries, 71);
-  assert.equal(NATIVE_RUNTIME_FILES.length, 71);
+  assert.equal(first.entries, 72);
+  assert.equal(NATIVE_RUNTIME_FILES.length, 72);
   assert.deepEqual([...native.keys()].sort(), [...NATIVE_RUNTIME_FILES].sort());
-  for (const agFile of ['docs/REFERENCE.md', 'hooks/antigravity-caller.mjs', 'lib/child-env.mjs', 'lib/diagnostics.mjs', 'lib/node-debug.mjs',
+  for (const agFile of ['docs/REFERENCE.md', 'hooks/antigravity-caller.mjs', 'lib/child-env.mjs', 'lib/conversation-reader.mjs', 'lib/diagnostics.mjs', 'lib/node-debug.mjs',
     'lib/peer-framing.mjs', 'lib/provider-ids.mjs', 'lib/providers/index.mjs',
     'lib/providers/antigravity/binary.mjs', 'lib/providers/antigravity/caller.mjs',
     'lib/providers/antigravity/client.mjs', 'lib/providers/antigravity/host.mjs',
@@ -445,7 +445,7 @@ test('portable archive expands PLUGIN_ROOT to a cached Unicode installation and 
   const replies = result.trim().split('\n').map(line => JSON.parse(line));
   assert.equal(replies.find(reply => reply.id === 1).result.serverInfo.version, built.version);
   assert.deepEqual(replies.find(reply => reply.id === 2).result.tools.map(tool => tool.name).sort(),
-    ['bridge_doctor', 'bridge_panel', 'list_conversations', 'list_deliveries', 'panel_history', 'panel_retry_notice', 'panel_send', 'send']);
+    ['bridge_doctor', 'bridge_panel', 'list_conversations', 'list_deliveries', 'panel_history', 'panel_retry_notice', 'panel_send', 'read_conversation', 'send']);
   assert.equal(fs.existsSync(path.join(directory, '.local/share', 'multi-agent-bridge')), false, 'probe must not register a real app endpoint');
 });
 

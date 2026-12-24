@@ -9,6 +9,7 @@ import { failure } from '../../outcome.mjs';
 import { codexPeerContent, formatSenderLabel, quoted, sanitizeSingleLine } from '../../peer-framing.mjs';
 import { ownerId } from '../../store.mjs';
 import { validateAntigravityMessageArgs } from './binary.mjs';
+import { readAntigravityConversation } from '../../conversation-reader.mjs';
 import { hasFreshAntigravityCaller } from './caller.mjs';
 import { ANTIGRAVITY_PARTIAL_LIST_WARNING, ANTIGRAVITY_STALE_LIST_WARNING } from './client.mjs';
 import { getAntigravityHosts, listAntigravityConversations, probeAntigravityHost, resolveAntigravityTarget, sendToAntigravity } from './host.mjs';
@@ -327,6 +328,32 @@ export async function doctor(context, config, state = {}) {
   return { checks, reachable: Boolean(probe.reachable), binaryAvailable: Boolean(probe.binaryAvailable), diagnosis };
 }
 
+export async function readConversation(args, context, config) {
+  const conversationId = validateHistoryId(args.target_id);
+  if (typeof config.antigravity?.readConversation === 'function') {
+    return config.antigravity.readConversation({
+      conversationId,
+      limit: args.limit,
+      maxBytes: args.max_bytes,
+      beforeIndex: args.before_index,
+      includeSystem: args.include_system,
+      includeIntermediate: args.include_intermediate,
+      signal: context.signal,
+    });
+  }
+  return readAntigravityConversation({
+    conversationId,
+    env: config.env,
+    platform: config.platform,
+    limit: args.limit,
+    maxBytes: args.max_bytes,
+    beforeIndex: args.before_index,
+    includeSystem: args.include_system,
+    includeIntermediate: args.include_intermediate,
+    signal: context.signal,
+  });
+}
+
 // Standardized provider export
 export const antigravityProvider = Object.freeze({
   id,
@@ -345,6 +372,7 @@ export const antigravityProvider = Object.freeze({
   validateHistoryId,
   isRelevant,
   list,
+  readConversation,
   listPanelCatalog,
   validateSend,
   deliver,

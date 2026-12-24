@@ -4,6 +4,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import { failure } from '../../outcome.mjs';
+import { readClaudeConversation } from '../../conversation-reader.mjs';
 import { collaboratorNotice, formatSenderLabel, quoted, sanitizeSingleLine } from '../../peer-framing.mjs';
 import { listClaudeConversations, PUBLIC_CLAUDE_CATALOG_WARNINGS } from './history.mjs';
 import { resolveClaudeSession, sendToClaude, verifiedClaudeSessions } from './sessions.mjs';
@@ -196,6 +197,25 @@ export async function listPanelCatalog({ config, context, ownerThreadId, exchang
   };
 }
 
+export async function readConversation(args, context, config) {
+  let sessionId;
+  try {
+    sessionId = validateHistoryId(args.target_id);
+  } catch {
+    throw failure('An exact Claude Code session UUID is required.', 'invalid_argument');
+  }
+  return readClaudeConversation({
+    sessionId,
+    env: config.env,
+    platform: config.platform,
+    limit: args.limit,
+    maxBytes: args.max_bytes,
+    beforeIndex: args.before_index,
+    includeSystem: args.include_system,
+    signal: context.signal,
+  });
+}
+
 // Standardized provider export
 export const claudeProvider = Object.freeze({
   id,
@@ -213,6 +233,7 @@ export const claudeProvider = Object.freeze({
   manualNoticeTarget,
   validateHistoryId,
   list,
+  readConversation,
   listPanelCatalog,
   validateSend,
   deliver,

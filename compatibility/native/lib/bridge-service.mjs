@@ -555,6 +555,66 @@ async function listConversations(args, context, config) {
   return result;
 }
 
+async function readConversation(args, context, config) {
+  const provider = getProvider(args.app);
+  if (!provider || typeof provider.readConversation !== 'function') throw invalidAppError();
+  annotateDiag({ app: args.app, target_ref: hashRef('target', String(args.target_id ?? '')) });
+  const meta = context.metadata || {};
+  assertNotClaudeSubagent(meta);
+  const explicitNonCodex = isExplicitClient(context, config.env, 'opencode') || isExplicitClient(context, config.env, 'antigravity');
+  const notClaude = !config.env.CLAUDE_CODE_MESSAGING_SOCKET && context.claudeClient !== true;
+  const hasCodexMeta = hasCodexCallerMetadata(meta);
+  const allowCodexMeta = notClaude && !explicitNonCodex && hasCodexMeta;
+  const isAgCaller = notClaude && !allowCodexMeta && shouldUseAntigravityCaller(context, config, meta);
+  const isOcCaller = notClaude && !allowCodexMeta && !isAgCaller && shouldUseOpenCodeCaller(context, config, meta);
+  if (isAgCaller) {
+    try {
+      await resolveAntigravityCaller({
+        metadata: meta,
+        env: config.env,
+        stateDir: config.stateDir,
+        toolName: 'read_conversation',
+        args,
+        receivedAt: context.receivedAt,
+        signal: context.signal,
+        antigravity: config.antigravity,
+        antigravityClient: Boolean(context.antigravityClient),
+        verify: false,
+        allowSessionFallback: false,
+      });
+    } catch {
+      // Reading a peer conversation does not require verified Antigravity caller identity.
+    }
+  }
+  if (isOcCaller) {
+    try {
+      await resolveOpenCodeCaller({
+        metadata: meta,
+        env: config.env,
+        platform: config.platform,
+        signal: context.signal,
+        opencode: config.opencode,
+        opencodeClient: Boolean(context.opencodeClient),
+        verify: false,
+        fallbackToOsHome: config.env === process.env,
+      });
+    } catch (error) {
+      throwIfStopped(context.signal);
+      if (error?.reason === 'access_denied') throw error;
+    }
+  }
+  const result = await provider.readConversation(args, context, config);
+  annotateDiag({
+    app: args.app,
+    target_ref: hashRef('target', String(args.target_id ?? '')),
+    counts: {
+      returned: Array.isArray(result?.messages) ? result.messages.length : 0,
+      warnings: Array.isArray(result?.warnings) ? result.warnings.length : 0,
+    },
+  });
+  return result;
+}
+
 async function sendMessage(args, context, config, who) {
   const signal = context.signal;
   const provider = getProvider(args.app);
@@ -948,6 +1008,7 @@ async function runBridgeTool(name, args, context) {
   }
   if (name === 'bridge_doctor') return bridgeDoctor(context, config);
   if (name === 'list_conversations') return listConversations(args, context, config);
+  if (name === 'read_conversation') return readConversation(args, context, config);
   if (name === 'send') {
     if (!getProvider(args.app)) throw invalidAppError();
     if (args.transport !== undefined && args.app !== 'codex') {
