@@ -198,7 +198,7 @@ test('read_conversation reads Codex rollouts (modern, fallback, archived) and bl
   });
   const env = { CODEX_HOME: codexHome, MULTI_AGENT_BRIDGE_STATE_DIR: stateDir };
 
-  const modernId = '01a2a7a8-7dec-7c53-a70b-828c38b25c72';
+  const modernId = '11111111-1111-4111-8111-111111111111';
   writeJsonl(path.join(codexHome, 'sessions', '2026', '12', '24', `rollout-2026-12-24T18-46-07-${modernId}.jsonl`), [
     {
       timestamp: '2026-12-24T10:00:00Z',
@@ -247,6 +247,11 @@ test('read_conversation reads Codex rollouts (modern, fallback, archived) and bl
   ]);
   const wipRes = await executeBridgeTool('read_conversation', { app: 'codex', target_id: wipId }, { env, stateDir });
   assert.deepEqual(wipRes.messages.map(m => m.text), ['跑一下测试', '进度 2']);
+
+  await assert.rejects(
+    () => executeBridgeTool('read_conversation', { app: 'codex', target_id: modernId.slice(-12) }, { env, stateDir }),
+    error => error.reason === 'target_unavailable',
+  );
 
   // Archived fallback using response_item only
   const archivedId = '01a2a7a8-0000-0000-0000-000000000002';
@@ -312,6 +317,10 @@ test('read_conversation reads OpenCode sessions via HTTP and handles 404', async
       res.end(JSON.stringify({ version: '2.5.0', pid: process.pid }));
       return;
     }
+    if (req.url === `/api/session/${sessionId}`) {
+      res.end(JSON.stringify({ id: sessionId }));
+      return;
+    }
     if (req.url === `/api/session/${sessionId}/message`) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify([
@@ -331,6 +340,12 @@ test('read_conversation reads OpenCode sessions via HTTP and handles 404', async
     fs.rmSync(stateDir, { recursive: true, force: true });
   });
   const env = { MULTI_AGENT_BRIDGE_OPENCODE_URL: `http://127.0.0.1:${port}`, MULTI_AGENT_BRIDGE_STATE_DIR: stateDir };
+  await assert.rejects(
+    () => executeBridgeTool('read_conversation', { app: 'opencode', target_id: sessionId }, {
+      env, stateDir, opencode: { get: async () => ({ id: sessionId, parentID: 'ses_parent' }), readMessages: async () => [] },
+    }),
+    error => error.reason === 'target_unavailable',
+  );
   const res = await executeBridgeTool('read_conversation', { app: 'opencode', target_id: sessionId }, { env, stateDir });
   assert.deepEqual(res.messages.map(m => [m.role, m.text]), [
     ['user', 'hello opencode'],

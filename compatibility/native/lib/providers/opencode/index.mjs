@@ -357,14 +357,17 @@ export async function doctor(context, config, state = {}) {
 export async function readConversation(args, context, config) {
   const sessionId = validateHistoryId(args.target_id);
   const platform = config.platform ?? process.platform;
-  const rawPayload = await readOpenCodeMessages({
+  const options = {
     sessionId,
     env: config.env,
     signal: context.signal,
     opencode: config.opencode,
     platform,
     fallbackToOsHome: config.env === process.env,
-  });
+  };
+  const target = await getOpenCodeSession(options);
+  if (target.isChild) throw failure('Cannot read an OpenCode subagent session.', 'target_unavailable');
+  const rawPayload = await readOpenCodeMessages(options);
   return normalizeOpenCodeMessages(rawPayload, {
     sessionId,
     limit: args.limit,
